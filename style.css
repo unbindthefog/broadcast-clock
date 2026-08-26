@@ -59,6 +59,32 @@ body.cursor-hidden {
   cursor: none;
 }
 
+/* Grab strip for the Electron app, which hides the native title bar
+   (titleBarStyle: "hiddenInset" in electron/main.js). Inert everywhere
+   else: hidden by default, switched on only when main.js sets
+   data-shell="electron" on <html>. Keeping it in this shared file is what
+   lets electron/web/ be a byte-identical copy of the three source files
+   (see build.sh) instead of a diverging fork.
+
+   Deliberately NOT the whole window: a full-window drag region swallows
+   all pointer events, mousemove included, which breaks the cursor
+   auto-hide above. main.js compensates for the strip itself by resetting
+   the idle timer on the window's "move" event. */
+.drag-strip {
+  display: none;
+}
+
+html[data-shell="electron"] .drag-strip {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 32px;
+  z-index: 10;
+  -webkit-app-region: drag;
+}
+
 /* Time format switch: set data-format="hhmm" on <html> in index.html to
    hide seconds. JS keeps computing/rendering them regardless — this only
    controls visibility. */
