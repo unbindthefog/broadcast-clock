@@ -11,6 +11,10 @@ const store = new Store({
   },
 });
 
+// Painted by the window itself before the first frame of the page arrives
+// and on every theme switch, so these have to match --bg in style.css
+// (:root for dark, the light block and the two data-theme blocks). Change
+// one, change the other, or the window flashes the old color.
 const BG_DARK = "#06080B";
 const BG_LIGHT = "#F1F2F7";
 
@@ -18,13 +22,27 @@ function currentBg() {
   return nativeTheme.shouldUseDarkColors ? BG_DARK : BG_LIGHT;
 }
 
+// The application menu is global and outlives its window: closing the
+// window doesn't quit the app on macOS (see window-all-closed), but the
+// menu stays usable — and its click handlers still hold the window that
+// was closed. Reaching into one throws "Object has been destroyed"
+// synchronously, before the catch in runInPage can see anything. So every
+// access to the window goes through here. The store is written either way,
+// so a setting picked without a window takes effect when the next one
+// opens from the dock and applyStoredSettings runs.
+function onWindow(win, fn) {
+  if (!win.isDestroyed()) fn(win);
+}
+
 // executeJavaScript rejects when the renderer isn't in a usable state (a
 // menu click before did-finish-load, or during a reload/teardown). Without
 // a catch that's an unhandled rejection, and the store has already been
 // updated, so the failure is silent until the next load.
 function runInPage(win, js) {
-  win.webContents.executeJavaScript(js).catch((err) => {
-    console.error("Renderer update failed:", err);
+  onWindow(win, () => {
+    win.webContents.executeJavaScript(js).catch((err) => {
+      console.error("Renderer update failed:", err);
+    });
   });
 }
 
@@ -43,13 +61,13 @@ function setTheme(win, theme, state) {
   state.themeOverride = theme;
   if (theme === null) {
     runInPage(win, `document.documentElement.removeAttribute("data-theme")`);
-    win.setBackgroundColor(currentBg());
+    onWindow(win, () => win.setBackgroundColor(currentBg()));
   } else {
     runInPage(
       win,
       `document.documentElement.setAttribute("data-theme", ${JSON.stringify(theme)})`
     );
-    win.setBackgroundColor(theme === "dark" ? BG_DARK : BG_LIGHT);
+    onWindow(win, () => win.setBackgroundColor(theme === "dark" ? BG_DARK : BG_LIGHT));
   }
 }
 
@@ -72,7 +90,9 @@ function applyStoredSettings(win, state) {
       : `document.documentElement.removeAttribute("data-theme");`}
   `);
   state.themeOverride = theme;
-  win.setBackgroundColor(theme ? (theme === "dark" ? BG_DARK : BG_LIGHT) : currentBg());
+  onWindow(win, () =>
+    win.setBackgroundColor(theme ? (theme === "dark" ? BG_DARK : BG_LIGHT) : currentBg())
+  );
 }
 
 function buildMenu(win, state) {
@@ -138,7 +158,7 @@ function buildMenu(win, state) {
           checked: settings.alwaysOnTop,
           click: (menuItem) => {
             store.set("alwaysOnTop", menuItem.checked);
-            win.setAlwaysOnTop(menuItem.checked);
+            onWindow(win, () => win.setAlwaysOnTop(menuItem.checked));
           },
         },
         { type: "separator" },
@@ -163,6 +183,16 @@ function createWindow() {
   win.loadFile(path.join(__dirname, "web", "index.html"));
 
   const state = { themeOverride: store.get("theme") };
+
+  // applyStoredSettings also sets data-shell, which is what switches on the
+  // .drag-strip in the shared stylesheet — and with titleBarStyle
+  // "hiddenInset" that strip is the only way to move the window. So it must
+  // not rest on a single injection: dom-ready is the earliest point the
+  // document takes the attribute, did-finish-load repeats it. Writing the
+  // same attributes twice costs nothing and covers a first attempt that
+  // failed, which runInPage only logs — and nobody reads a log in a packed
+  // .app.
+  win.webContents.on("dom-ready", () => applyStoredSettings(win, state));
   win.webContents.on("did-finish-load", () => applyStoredSettings(win, state));
   buildMenu(win, state);
 
@@ -184,7 +214,7 @@ function createWindow() {
   // next OS appearance change.
   const onNativeThemeUpdated = () => {
     if (state.themeOverride === null) {
-      win.setBackgroundColor(currentBg());
+      onWindow(win, () => win.setBackgroundColor(currentBg()));
     }
   };
   nativeTheme.on("updated", onNativeThemeUpdated);

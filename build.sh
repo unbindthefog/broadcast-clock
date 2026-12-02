@@ -3,6 +3,17 @@
 # that's `npm run dist` inside electron/. This script only makes sure the
 # app (and the embed) are looking at the current sources.
 #
+#   ./build.sh        both steps
+#   ./build.sh sync   step 1 only
+#
+# `npm start` and `npm run dist` run the sync first (prestart/predist in
+# electron/package.json), so the app can't be launched or packed from stale
+# copies. Only the sync: the embed is nothing the app needs, and it depends
+# on python3 and on the two tags in index.html, neither of which should be
+# able to stop the app from starting. Nothing stops a commit from carrying
+# a stale electron/web/ either, so run the script after editing one of the
+# three files.
+#
 #   1. sync  — mirror index.html/style.css/clock.js into electron/web/.
 #              The Electron app needs its own copy because electron-builder
 #              only packs what lives under electron/. The three files are
@@ -14,11 +25,20 @@
 #
 #   2. embed — bundle the three files into a single self-contained
 #              embed.html (inline <style>/<script>, no external requests)
-#              for <iframe srcdoc="..."> embedding in other projects.
+#              for <iframe srcdoc='...'> embedding in other projects.
+#              Single quotes around the attribute: the file is full of
+#              double quotes of its own, so srcdoc="..." ends at the first
+#              one.
 #              embed.html is a generated artifact (see .gitignore) — run
 #              this script fresh whenever you need a copy to hand off.
 set -euo pipefail
 cd "$(dirname "$0")"
+
+MODE="${1:-all}"
+if [ "$MODE" != "all" ] && [ "$MODE" != "sync" ]; then
+  echo "usage: ${0##*/} [sync]" >&2
+  exit 2
+fi
 
 SOURCES=(index.html style.css clock.js)
 
@@ -27,6 +47,10 @@ for f in "${SOURCES[@]}"; do
   cp "$f" "electron/web/$f"
 done
 echo "Synced ${SOURCES[*]} -> electron/web/"
+
+if [ "$MODE" = "sync" ]; then
+  exit 0
+fi
 
 python3 - <<'PY'
 import sys

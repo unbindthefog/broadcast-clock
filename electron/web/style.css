@@ -87,7 +87,8 @@ html[data-shell="electron"] .drag-strip {
 
 /* Time format switch: set data-format="hhmm" on <html> in index.html to
    hide seconds. JS keeps computing/rendering them regardless — this only
-   controls visibility. */
+   controls visibility. In the Electron app the View menu writes the same
+   attribute at runtime (electron/main.js), so this file has two callers. */
 html[data-format="hhmm"] .seconds-group {
   display: none;
 }
@@ -96,7 +97,9 @@ html[data-format="hhmm"] .seconds-group {
    data-theme="light"/"dark" on <html> in index.html to force one
    regardless of the system setting — the attribute selectors below have
    higher specificity than the media query, so they always win when
-   present. */
+   present. The Electron app's View menu sets and removes the same
+   attribute at runtime (electron/main.js), which is why --bg is mirrored
+   there as BG_DARK/BG_LIGHT for the window background. */
 @media (prefers-color-scheme: light) {
   :root {
     --bg: rgb(241, 242, 247);

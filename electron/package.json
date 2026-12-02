@@ -6,7 +6,9 @@
   "author": "Jan Becker",
   "private": true,
   "scripts": {
+    "prestart": "bash ../build.sh sync",
     "start": "electron .",
+    "predist": "bash ../build.sh sync",
     "dist": "electron-builder"
   },
   "devDependencies": {
