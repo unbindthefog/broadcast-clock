@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/clock-dark.gif">
-  <img src="docs/clock-light.gif" alt="HH:MM:SS with an inner ring of 60 dots filling up second by second and an outer ring of 12 hour dots" width="360">
+  <img src="docs/clock-light.gif" alt="The clock in a macOS window: HH:MM:SS with an inner ring of 60 dots filling up second by second and an outer ring of 12 hour dots" width="388">
 </picture>
 
 HH:MM:SS in a monospace face, an inner ring of 60 dots that fills second
